@@ -50,11 +50,11 @@ as Snowflake), Python for extraction and the dashboard (Plotly), GitHub Actions 
 ```bash
 pip install -r requirements.txt
 python scripts/download_dvf.py          # 40 files, about 58 MB
-DBT_PROFILES_DIR=. dbt build            # every model and every test
+dbt build                               # every model and every test (profiles.yml is read from this folder)
 ```
 
 Then `python dashboard/build_dashboard.py` writes the dashboard to `site/index.html`, and
-`dbt docs generate && dbt docs serve` opens the lineage graph. A `Makefile` wraps all of it.
+`dbt docs generate` followed by `dbt docs serve` opens the lineage graph. A `Makefile` wraps all of it.
 
 ## Key numbers (measured on the last local run, 18 December 2026)
 
