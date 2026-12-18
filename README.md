@@ -1,9 +1,9 @@
 # Ile-de-France property prices: an end-to-end dbt project
 
-[![dbt build](https://github.com/saadshrouk1998-star/dvf-idf-dbt-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/saadshrouk1998-star/dvf-idf-dbt-analytics/actions/workflows/ci.yml)
+[![dbt build](https://github.com/shrouk-saad/dvf-idf-dbt-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/shrouk-saad/dvf-idf-dbt-analytics/actions/workflows/ci.yml)
 
-**Live KPI dashboard:** https://saadshrouk1998-star.github.io/dvf-idf-dbt-analytics/ ·
-**dbt docs and lineage:** https://saadshrouk1998-star.github.io/dvf-idf-dbt-analytics/dbt-docs/
+**Live KPI dashboard:** https://shrouk-saad.github.io/dvf-idf-dbt-analytics/ ·
+**dbt docs and lineage:** https://shrouk-saad.github.io/dvf-idf-dbt-analytics/dbt-docs/
 
 ## The problem
 
