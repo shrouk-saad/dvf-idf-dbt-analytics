@@ -6,6 +6,9 @@ sources:
       Raw "DVF geolocalisees" files (Etalab, data.gouv.fr, Licence Ouverte 2.0),
       one gzip CSV per year and departement, downloaded by scripts/download_dvf.py.
       Read as-is (all columns as text): typing happens in staging.
+      On DuckDB the files are queried in place; on Snowflake they are first loaded
+      into RAW.GEO_DVF by scripts/load_snowflake.py.
+    schema: "{{ 'raw' if target.type == 'snowflake' else target.schema }}"
     meta:
       external_location: "read_csv('data/raw/{name}/*.csv.gz', header = true, all_varchar = true, filename = true)"
     tables:

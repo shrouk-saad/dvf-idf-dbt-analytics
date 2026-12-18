@@ -1,4 +1,4 @@
-.PHONY: setup data build docs dashboard all clean
+.PHONY: setup data build docs dashboard all clean snowflake
 export DBT_PROFILES_DIR := .
 
 setup:      ## install dependencies
@@ -15,3 +15,6 @@ dashboard:  ## build site/index.html from the marts
 all: data build dashboard
 clean:
 	rm -rf target data/dvf_idf.duckdb site
+snowflake:  ## same models on Snowflake (needs the SNOWFLAKE_* variables, see README)
+	python scripts/load_snowflake.py
+	dbt build --target snowflake

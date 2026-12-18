@@ -10,15 +10,15 @@ select
     count(distinct code_commune)                                    as commune_count,
     count(*)                                                        as line_count,
     count(distinct parcel_id)                                       as parcel_count,
-    count(*) filter (where local_type = 'Appartement')              as apartment_lines,
-    count(*) filter (where local_type = 'Maison')                   as house_lines,
-    count(*) filter (where local_type = 'Dépendance')               as outbuilding_lines,
-    count(*) filter (where local_type like 'Local industriel%')     as commercial_lines,
-    sum(built_surface_m2) filter (where local_type in ('Appartement', 'Maison'))
+    count(case when local_type = 'Appartement' then 1 end)          as apartment_lines,
+    count(case when local_type = 'Maison' then 1 end)               as house_lines,
+    count(case when local_type = 'Dépendance' then 1 end)           as outbuilding_lines,
+    count(case when local_type like 'Local industriel%' then 1 end) as commercial_lines,
+    sum(case when local_type in ('Appartement', 'Maison') then built_surface_m2 end)
                                                                     as dwelling_surface_m2,
-    max(main_rooms) filter (where local_type in ('Appartement', 'Maison'))
+    max(case when local_type in ('Appartement', 'Maison') then main_rooms end)
                                                                     as main_rooms,
-    max(local_type) filter (where local_type in ('Appartement', 'Maison'))
+    max(case when local_type in ('Appartement', 'Maison') then local_type end)
                                                                     as dwelling_type
 from {{ ref('stg_dvf__mutation_lines') }}
 group by id_mutation

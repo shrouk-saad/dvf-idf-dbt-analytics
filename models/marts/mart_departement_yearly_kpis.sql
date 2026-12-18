@@ -16,9 +16,10 @@ with yearly as (
 
 select
     *,
-    round(100.0 * (median_price_per_m2 / lag(median_price_per_m2) over w - 1), 1)
+    round(100.0 * (median_price_per_m2 / lag(median_price_per_m2) over (
+        partition by code_departement, property_type order by mutation_year) - 1), 1)
         as price_per_m2_yoy_pct,
-    round(100.0 * (sales_count::double / lag(sales_count) over w - 1), 1)
+    round(100.0 * (sales_count::double / lag(sales_count) over (
+        partition by code_departement, property_type order by mutation_year) - 1), 1)
         as sales_count_yoy_pct
 from yearly
-window w as (partition by code_departement, property_type order by mutation_year)

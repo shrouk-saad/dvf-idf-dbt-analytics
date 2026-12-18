@@ -3,7 +3,7 @@ with communes as (
     select
         code_commune,
         -- a few communes were renamed over the period: keep the most recent name
-        arg_max(nom_commune, mutation_date) as commune_name,
+        max_by(nom_commune, mutation_date)  as commune_name,
         any_value(code_departement)         as code_departement
     from {{ ref('stg_dvf__mutation_lines') }}
     group by code_commune

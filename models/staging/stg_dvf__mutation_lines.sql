@@ -26,8 +26,8 @@ typed as (
         cast(nombre_lots as integer)                        as lot_count,
         cast(longitude as double)                           as longitude,
         cast(latitude as double)                            as latitude,
-        -- hash of the full raw record (casting the row struct keeps NULLs distinct)
-        md5(cast(source as varchar))                        as line_hash
+        -- hash of the full raw record (NULLs kept distinct), see macros/cross_db.sql
+        {{ row_hash('source') }}                            as line_hash
     from source
 )
 

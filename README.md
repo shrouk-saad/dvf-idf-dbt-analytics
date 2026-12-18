@@ -32,8 +32,9 @@ flowchart LR
     H --> I[Static KPI dashboard<br/>GitHub Pages]
 ```
 
-Stack: **dbt Core + DuckDB** (runs anywhere for free, same SQL patterns as a cloud warehouse such
-as Snowflake), Python for extraction and the dashboard (Plotly), GitHub Actions for CI and publishing.
+Stack: **dbt Core** on two warehouses with the same models: **DuckDB** (local and CI, free) and
+**Snowflake** (see [Same project on Snowflake](#same-project-on-snowflake)). Python for extraction,
+loading and the dashboard (Plotly), GitHub Actions for CI and publishing.
 
 | Layer | Model | Grain | Materialisation |
 |---|---|---|---|
@@ -100,6 +101,40 @@ Then `python dashboard/build_dashboard.py` writes the dashboard to `site/index.h
   then **9,726 €/m² in 2025 (+1.2%)**, the first increase over the period.
 - Paris apartment sales fell from 30,827 (2021) to 24,789 (2024), then rebounded to **28,706 in 2025 (+15.8%)**.
 - Across Ile-de-France, single-dwelling apartment sales dropped **−31.6%** between 2022 and 2024.
+
+## Same project on Snowflake
+
+The same dbt models and the same 37 tests run unchanged on Snowflake with `--target snowflake`.
+Only one construct needed a dialect-specific version (a whole-row hash, in `macros/cross_db.sql`,
+dispatched with `adapter.dispatch`); everything else is written in SQL both engines accept.
+
+```bash
+pip install dbt-snowflake
+# one-time setup, as ACCOUNTADMIN: scripts/snowflake_setup.sql
+#   (dedicated role, XSMALL warehouse with 60 s auto-suspend, key-pair service user, no password)
+export SNOWFLAKE_ACCOUNT=<org-account> SNOWFLAKE_USER=DVF_DBT SNOWFLAKE_PRIVATE_KEY_PATH=<key.p8>
+python scripts/load_snowflake.py        # PUT the 40 files to a stage, one COPY INTO RAW.GEO_DVF
+dbt build --target snowflake            # every model and every test, in DVF_IDF.ANALYTICS
+```
+
+Measured on 18 December 2026 on an XSMALL warehouse (Snowflake trial, AWS Europe):
+
+| Step | Result |
+|---|---|
+| `load_snowflake.py`: upload and `COPY INTO` of the 40 gzip files | **2,433,220 rows in 13.2 s**, row count checked against the table |
+| `dbt build --target snowflake` | **44/44 passing** (1 seed, 6 models, 37 tests) in **17.9 s** |
+| Slowest model: `int_dvf__mutations` (2.4 M lines → 998,431 transactions) | 1.8 s |
+
+**Cross-check DuckDB vs Snowflake.** Row counts and control totals were compared table by table.
+Every staging, intermediate, dimension and mart table is identical (counts, sums of prices,
+surfaces, medians and year-on-year changes). The only difference: **162 of 660,561 sales** have a
+price per m² that differs by **0.01 €**. These are values that fall exactly on a half cent (for
+example 9,862.025): DuckDB rounds the binary floating-point value, which is slightly below the
+half, down; Snowflake rounds it up. No published KPI changes: both marts are identical on the
+two engines.
+
+CI keeps running on DuckDB, so the project stays free to run for anyone; the Snowflake target is
+run on demand.
 
 ## Modelling decisions
 
