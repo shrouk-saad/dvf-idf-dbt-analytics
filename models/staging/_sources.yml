@@ -1,0 +1,24 @@
+version: 2
+
+sources:
+  - name: dvf
+    description: >
+      Raw "DVF geolocalisees" files (Etalab, data.gouv.fr, Licence Ouverte 2.0),
+      one gzip CSV per year and departement, downloaded by scripts/download_dvf.py.
+      Read as-is (all columns as text): typing happens in staging.
+    meta:
+      external_location: "read_csv('data/raw/{name}/*.csv.gz', header = true, all_varchar = true, filename = true)"
+    tables:
+      - name: geo_dvf
+        description: One row per line of a property transaction (a "mutation" can span many lines).
+        loaded_at_field: "cast(date_mutation as timestamp)"
+        freshness:
+          # DVF is published twice a year with a lag of about six months, so the
+          # newest transaction is normally 6 to 12 months old.
+          warn_after: {count: 400, period: day}
+          error_after: {count: 550, period: day}
+        columns:
+          - name: id_mutation
+            data_tests: [not_null]
+          - name: date_mutation
+            data_tests: [not_null]

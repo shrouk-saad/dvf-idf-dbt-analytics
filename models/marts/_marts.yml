@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: dim_communes
+    description: Communes of Ile-de-France found in DVF. Grain = one row per INSEE code.
+    columns:
+      - name: code_commune
+        data_tests: [unique, not_null]
+      - name: commune_name
+        data_tests: [not_null]
+      - name: code_departement
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('idf_departements')
+                field: code_departement
+      - name: departement_name
+        data_tests: [not_null]
+
+  - name: fct_residential_sales
+    description: >
+      Single-dwelling residential sales with a usable price per m2.
+      Grain = one row per mutation. See the SQL header for the exact rules.
+    columns:
+      - name: id_mutation
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_dvf__mutations')
+                field: id_mutation
+      - name: code_commune
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_communes')
+                field: code_commune
+      - name: property_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["Appartement", "Maison"]
+      - name: price_per_m2
+        data_tests: [not_null]
+      - name: is_price_outlier
+        data_tests: [not_null]
+
+  - name: mart_commune_quarterly_prices
+    description: Median prices by commune, quarter and property type (outliers excluded).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_commune, mutation_quarter, property_type]
+    columns:
+      - name: sales_count
+        data_tests: [not_null]
+      - name: median_price_per_m2
+        data_tests: [not_null]
+
+  - name: mart_departement_yearly_kpis
+    description: Yearly KPIs by departement and property type, with year-over-year change.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [code_departement, mutation_year, property_type]
+    columns:
+      - name: departement_name
+        data_tests: [not_null]

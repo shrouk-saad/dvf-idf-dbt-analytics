@@ -1,0 +1,17 @@
+.PHONY: setup data build docs dashboard all clean
+export DBT_PROFILES_DIR := .
+
+setup:      ## install dependencies
+	pip install -r requirements.txt
+data:       ## download the raw DVF files (idempotent)
+	python scripts/download_dvf.py
+build:      ## run every model and every test
+	dbt source freshness || true
+	dbt build
+docs:       ## browse the dbt documentation and lineage
+	dbt docs generate && dbt docs serve
+dashboard:  ## build site/index.html from the marts
+	python dashboard/build_dashboard.py
+all: data build dashboard
+clean:
+	rm -rf target data/dvf_idf.duckdb site

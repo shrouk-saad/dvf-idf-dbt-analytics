@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: int_dvf__mutations
+    description: >
+      One row per DVF mutation, with line counts by type of premises.
+      A mutation can cover several parcels, premises and even communes.
+    columns:
+      - name: id_mutation
+        data_tests: [unique, not_null]
+      - name: mutation_date
+        data_tests: [not_null]
+      - name: line_count
+        data_tests: [not_null]

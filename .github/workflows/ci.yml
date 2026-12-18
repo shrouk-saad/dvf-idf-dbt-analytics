@@ -1,0 +1,65 @@
+name: dbt build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catches new DVF releases and source drift
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DBT_PROFILES_DIR: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Cache raw DVF files
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: dvf-raw-${{ hashFiles('scripts/download_dvf.py') }}
+
+      - name: Extract (download raw files)
+        run: python scripts/download_dvf.py
+
+      - name: Source freshness
+        run: dbt source freshness
+        continue-on-error: true   # DVF is published twice a year: visible, not blocking
+
+      - name: dbt build (models + tests)
+        run: dbt build
+
+      - name: Docs and dashboard
+        run: |
+          dbt docs generate --static
+          python dashboard/build_dashboard.py
+          mkdir -p site/dbt-docs && cp target/static_index.html site/dbt-docs/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

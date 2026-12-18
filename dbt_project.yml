@@ -1,0 +1,31 @@
+name: dvf_idf
+version: "1.0.0"
+config-version: 2
+profile: dvf_idf
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Plausibility bounds used to flag (not delete) outlier prices per square metre.
+  min_price_per_m2: 1000
+  max_price_per_m2: 30000
+
+models:
+  dvf_idf:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table
+
+seeds:
+  dvf_idf:
+    idf_departements:
+      +column_types:
+        code_departement: varchar

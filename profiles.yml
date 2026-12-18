@@ -1,0 +1,7 @@
+dvf_idf:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "data/dvf_idf.duckdb"
+      threads: 4
