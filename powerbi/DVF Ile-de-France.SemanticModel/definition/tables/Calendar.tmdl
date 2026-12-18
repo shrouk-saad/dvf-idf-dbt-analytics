@@ -1,0 +1,56 @@
+/// Date dimension generated in Power Query (2021-2025).
+table Calendar
+	lineageTag: 3804decc-a3d5-5ba9-a57d-1ed0e52980c5
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: aa1684aa-5a7e-5d2d-8785-d448fe0398cd
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 79eeca6c-7b98-5f41-b103-09d8322891c2
+		summarizeBy: none
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quarter
+		dataType: string
+		lineageTag: 152de292-aea2-512b-aaa9-8a097ae12853
+		summarizeBy: none
+		sourceColumn: Quarter
+		sortByColumn: 'Quarter start'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Quarter start'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: b5211f15-2840-59a2-91fe-686509b55727
+		summarizeBy: none
+		sourceColumn: Quarter start
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Calendar = m
+		mode: import
+		source =
+				let
+				    Dates = List.Dates(#date(2021, 1, 1), Duration.Days(#date(2025, 12, 31) - #date(2021, 1, 1)) + 1, #duration(1, 0, 0, 0)),
+				    AsTable = Table.FromList(Dates, Splitter.SplitByNothing(), type table [Date = date]),
+				    Year = Table.AddColumn(AsTable, "Year", each Date.Year([Date]), Int64.Type),
+				    Quarter = Table.AddColumn(Year, "Quarter", each Text.From(Date.Year([Date])) & " Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+				    QuarterStart = Table.AddColumn(Quarter, "Quarter start", each Date.StartOfQuarter([Date]), type date)
+				in
+				    QuarterStart
+
+	annotation PBI_ResultType = Table
+

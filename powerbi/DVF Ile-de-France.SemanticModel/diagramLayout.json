@@ -1,0 +1,74 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 618.38305001469371,
+            "y": 4.1553020401538845
+          },
+          "nodeIndex": "Calendar",
+          "nodeLineageTag": "3804decc-a3d5-5ba9-a57d-1ed0e52980c5",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 34.140412819754857
+          },
+          "nodeIndex": "Communes",
+          "nodeLineageTag": "1343e754-e6d2-54bc-afbe-d6d4b2e4e532",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 852.38305001469382,
+            "y": 25
+          },
+          "nodeIndex": "dbt KPIs",
+          "nodeLineageTag": "d852b697-67f4-511e-afbd-c0b7df4a5a3f",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 334.20156119318523,
+            "y": -24.999999999999972
+          },
+          "nodeIndex": "Sales",
+          "nodeLineageTag": "2a6ee4d0-e303-5db1-8bda-b65954713d5f",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "Toutes les tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "Toutes les tables",
+  "defaultDiagram": "Toutes les tables"
+}

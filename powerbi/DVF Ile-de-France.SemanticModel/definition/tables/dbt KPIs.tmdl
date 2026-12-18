@@ -1,0 +1,139 @@
+/// The dbt mart mart_departement_yearly_kpis, loaded as is to cross-check the DAX measures.
+table 'dbt KPIs'
+	lineageTag: d852b697-67f4-511e-afbd-c0b7df4a5a3f
+
+	measure 'dbt KPI rows' = COUNTROWS ( 'dbt KPIs' )
+		formatString: #,0
+		displayFolder: Reconciliation
+		lineageTag: a74be72e-1972-50f2-b507-d8a838ec567d
+
+	/// Rows of the dbt mart whose sales count, median price per m2 and median price are recomputed exactly by DAX.
+	measure 'dbt KPI rows matching DAX' =
+			SUMX (
+			    'dbt KPIs',
+				VAR d = 'dbt KPIs'[Department code]
+				VAR y = 'dbt KPIs'[Year]
+				VAR t = 'dbt KPIs'[Property type]
+			    VAR n = CALCULATE ( [Sales count], REMOVEFILTERS ( Sales ), REMOVEFILTERS ( Communes ), REMOVEFILTERS ( 'Calendar' ), Communes[Department code] = d, 'Calendar'[Year] = y, Sales[Property type] = t )
+			    VAR m = CALCULATE ( [Median price per m²], REMOVEFILTERS ( Sales ), REMOVEFILTERS ( Communes ), REMOVEFILTERS ( 'Calendar' ), Communes[Department code] = d, 'Calendar'[Year] = y, Sales[Property type] = t )
+			    VAR p = CALCULATE ( [Median price], REMOVEFILTERS ( Sales ), REMOVEFILTERS ( Communes ), REMOVEFILTERS ( 'Calendar' ), Communes[Department code] = d, 'Calendar'[Year] = y, Sales[Property type] = t )
+			    RETURN
+			        IF ( n = 'dbt KPIs'[Sales count] && m = 'dbt KPIs'[Median price per m²] && p = 'dbt KPIs'[Median price], 1, 0 )
+			)
+		formatString: #,0
+		displayFolder: Reconciliation
+		lineageTag: 054d253f-c699-57e1-8d53-947eb67e8c6f
+
+	measure 'DAX sales count' =
+			VAR d = SELECTEDVALUE ( 'dbt KPIs'[Department code] )
+			VAR y = SELECTEDVALUE ( 'dbt KPIs'[Year] )
+			VAR t = SELECTEDVALUE ( 'dbt KPIs'[Property type] )
+			RETURN
+			    IF ( NOT ISBLANK ( d ), CALCULATE ( [Sales count], REMOVEFILTERS ( Sales ), REMOVEFILTERS ( Communes ), REMOVEFILTERS ( 'Calendar' ), Communes[Department code] = d, 'Calendar'[Year] = y, Sales[Property type] = t ) )
+		formatString: #,0
+		displayFolder: Reconciliation
+		lineageTag: 28dcaef8-eb6b-5fdb-b619-613bd7b11c81
+
+	measure 'DAX median price per m²' =
+			VAR d = SELECTEDVALUE ( 'dbt KPIs'[Department code] )
+			VAR y = SELECTEDVALUE ( 'dbt KPIs'[Year] )
+			VAR t = SELECTEDVALUE ( 'dbt KPIs'[Property type] )
+			RETURN
+			    IF ( NOT ISBLANK ( d ), CALCULATE ( [Median price per m²], REMOVEFILTERS ( Sales ), REMOVEFILTERS ( Communes ), REMOVEFILTERS ( 'Calendar' ), Communes[Department code] = d, 'Calendar'[Year] = y, Sales[Property type] = t ) )
+		formatString: #,0 "€"
+		displayFolder: Reconciliation
+		lineageTag: f62e3e8a-1d00-5cc0-bfc7-2596a3d958d5
+
+	measure 'Difference per m²' = SUM ( 'dbt KPIs'[Median price per m²] ) - [DAX median price per m²]
+		formatString: #,0;-#,0;0
+		displayFolder: Reconciliation
+		lineageTag: 0f6abf28-3b78-5092-a199-b177f4f09e1f
+
+	column 'Department code'
+		dataType: string
+		lineageTag: 8444fda2-22e8-5959-be4e-ef4a7cc6ce4d
+		summarizeBy: none
+		sourceColumn: code_departement
+
+		annotation SummarizationSetBy = Automatic
+
+	column Department
+		dataType: string
+		lineageTag: fbc7e990-dd55-5727-a02e-8dd377d1e943
+		summarizeBy: none
+		sourceColumn: departement_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 4c6e6f3b-dbc0-5941-8ff1-06561a254623
+		summarizeBy: none
+		sourceColumn: mutation_year
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Property type'
+		dataType: string
+		lineageTag: 6b33643f-fb0d-50c6-a84c-6cfcac17eb89
+		summarizeBy: none
+		sourceColumn: property_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Sales count'
+		dataType: int64
+		formatString: #,0
+		lineageTag: ef4b24b9-2be3-5bba-92ca-c16a80f4e0e2
+		summarizeBy: none
+		sourceColumn: sales_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Median price per m²'
+		dataType: double
+		formatString: #,0 "€"
+		lineageTag: 46ae2d07-da21-5b29-8630-176b12799da1
+		summarizeBy: none
+		sourceColumn: median_price_per_m2
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Median price'
+		dataType: double
+		formatString: #,0 "€"
+		lineageTag: d357b486-7767-5a9d-bbfe-39bcaa9b3301
+		summarizeBy: none
+		sourceColumn: median_price_eur
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Price per m² YoY %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 6a03aa68-7863-5cab-ac42-8f065e24ca5b
+		summarizeBy: none
+		sourceColumn: price_per_m2_yoy_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Sales count YoY %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: e85111ab-4100-5681-8eee-ff90835cc2e4
+		summarizeBy: none
+		sourceColumn: sales_count_yoy_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'dbt KPIs' = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(Binary.Buffer(Web.Contents(DataUrl, [RelativePath = "mart_departement_yearly_kpis.parquet"])))
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,47 @@
+/// Commune dimension (dbt model dim_communes).
+table Communes
+	lineageTag: 1343e754-e6d2-54bc-afbe-d6d4b2e4e532
+
+	column 'Commune code'
+		dataType: string
+		lineageTag: a78f1fdd-c942-5951-99dd-441ab6c9a354
+		summarizeBy: none
+		sourceColumn: code_commune
+
+		annotation SummarizationSetBy = Automatic
+
+	column Commune
+		dataType: string
+		lineageTag: c17e88b4-e662-549d-83a4-d008e2c9d547
+		summarizeBy: none
+		sourceColumn: commune_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Department code'
+		dataType: string
+		lineageTag: 8444fda2-22e8-5959-be4e-ef4a7cc6ce4d
+		summarizeBy: none
+		sourceColumn: code_departement
+
+		annotation SummarizationSetBy = Automatic
+
+	column Department
+		dataType: string
+		lineageTag: fbc7e990-dd55-5727-a02e-8dd377d1e943
+		summarizeBy: none
+		sourceColumn: departement_name
+		sortByColumn: 'Department code'
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Communes = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(Binary.Buffer(Web.Contents(DataUrl, [RelativePath = "dim_communes.parquet"])))
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

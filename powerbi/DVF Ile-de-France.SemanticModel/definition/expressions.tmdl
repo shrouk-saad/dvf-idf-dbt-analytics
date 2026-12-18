@@ -1,0 +1,5 @@
+expression DataUrl = "https://raw.githubusercontent.com/shrouk-saad/dvf-idf-dbt-analytics/main/powerbi/data/" meta [IsParameterQuery = true, Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 70e1bbf2-c44f-5cac-855e-b732e94c090d
+
+	annotation PBI_ResultType = Text
+

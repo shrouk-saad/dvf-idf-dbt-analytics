@@ -1,0 +1,152 @@
+/// One row per simple residential sale (dbt model fct_residential_sales).
+table Sales
+	lineageTag: 2a6ee4d0-e303-5db1-8bda-b65954713d5f
+
+	/// Number of simple residential sales, price outliers excluded (same rule as the dbt marts).
+	measure 'Sales count' = CALCULATE ( COUNTROWS ( Sales ), Sales[Is price outlier] = FALSE () )
+		formatString: #,0
+		displayFolder: Market
+		lineageTag: d529ea18-adac-5b4e-ab76-4aed6f3b5d45
+
+	/// Median price per m2, outliers excluded. Computed from sale-level rows so it stays exact for any filter
+	/// (a median of pre-aggregated medians would be wrong).
+	measure 'Median price per m²' = ROUND ( CALCULATE ( MEDIAN ( Sales[Price per m²] ), Sales[Is price outlier] = FALSE () ), 0 )
+		formatString: #,0 "€"
+		displayFolder: Market
+		lineageTag: 0d8624dd-8b07-5c55-aa22-8714fd6a1870
+
+	measure 'Median price' = ROUND ( CALCULATE ( MEDIAN ( Sales[Price] ), Sales[Is price outlier] = FALSE () ), 0 )
+		formatString: #,0 "€"
+		displayFolder: Market
+		lineageTag: a5de174d-5a3d-5867-8f79-71d935ef5fe9
+
+	measure 'Median surface' = CALCULATE ( MEDIAN ( Sales[Surface m²] ), Sales[Is price outlier] = FALSE () )
+		formatString: #,0 "m²"
+		displayFolder: Market
+		lineageTag: 9e54d77b-3b09-5c1f-8f3c-678f3c3fd6e4
+
+	measure 'Median price per m² previous year' =
+			VAR y = MAX ( 'Calendar'[Year] )
+			RETURN
+			    CALCULATE ( [Median price per m²], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Year] = y - 1 )
+		formatString: #,0 "€"
+		displayFolder: Year over year
+		lineageTag: 9a6776a4-82c0-58d0-8b62-02904a3f417e
+
+	/// Change of the median price per m2 versus the previous calendar year (one year selected).
+	measure 'Price per m² YoY' =
+			VAR cur = [Median price per m²]
+			VAR prev = [Median price per m² previous year]
+			RETURN
+			    IF ( NOT ISBLANK ( cur ) && NOT ISBLANK ( prev ) && HASONEVALUE ( 'Calendar'[Year] ), DIVIDE ( cur, prev ) - 1 )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Year over year
+		lineageTag: 128e7eb9-3348-5091-a82e-540220231290
+
+	measure 'Sales count YoY' =
+			VAR y = MAX ( 'Calendar'[Year] )
+			VAR cur = [Sales count]
+			VAR prev = CALCULATE ( [Sales count], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Year] = y - 1 )
+			RETURN
+			    IF ( NOT ISBLANK ( prev ) && HASONEVALUE ( 'Calendar'[Year] ), DIVIDE ( cur, prev ) - 1 )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Year over year
+		lineageTag: 6567ec69-2073-59ea-80fb-d9f6fed542f1
+
+	column 'Mutation ID'
+		dataType: string
+		lineageTag: 54506fc9-54c2-57ca-82bf-c283bb4527a4
+		summarizeBy: none
+		sourceColumn: id_mutation
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Sale date'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: f875f456-cf8d-5518-b6dd-284d23c90d32
+		summarizeBy: none
+		sourceColumn: mutation_date
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Commune code'
+		dataType: string
+		lineageTag: a78f1fdd-c942-5951-99dd-441ab6c9a354
+		summarizeBy: none
+		sourceColumn: code_commune
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Property type'
+		dataType: string
+		lineageTag: 6b33643f-fb0d-50c6-a84c-6cfcac17eb89
+		summarizeBy: none
+		sourceColumn: property_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Main rooms'
+		dataType: int64
+		formatString: 0
+		lineageTag: 67d1a5fc-8cb2-56ee-ab89-83cd27bbc057
+		summarizeBy: none
+		sourceColumn: main_rooms
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Surface m²'
+		dataType: double
+		formatString: #,0.0
+		lineageTag: fa93e3f6-f7b2-5fe7-97a6-c66b5b5bb25d
+		summarizeBy: none
+		sourceColumn: surface_m2
+
+		annotation SummarizationSetBy = Automatic
+
+	column Price
+		dataType: double
+		formatString: #,0 "€"
+		lineageTag: 0f0e2c62-99b2-5efd-a609-70cc22c41c05
+		summarizeBy: none
+		sourceColumn: price_eur
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Price per m²'
+		dataType: double
+		formatString: #,0.00 "€"
+		lineageTag: 5982183a-1b84-502a-bf5a-b2afb76c93b2
+		summarizeBy: none
+		sourceColumn: price_per_m2
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Has outbuilding'
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 388b9290-e6f9-5648-b58e-03a739d88cf5
+		summarizeBy: none
+		sourceColumn: has_outbuilding
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Is price outlier'
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: 6f50f6f2-bd63-5515-9335-ed13036265b6
+		summarizeBy: none
+		sourceColumn: is_price_outlier
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Sales = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(Binary.Buffer(Web.Contents(DataUrl, [RelativePath = "fct_residential_sales.parquet"])))
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

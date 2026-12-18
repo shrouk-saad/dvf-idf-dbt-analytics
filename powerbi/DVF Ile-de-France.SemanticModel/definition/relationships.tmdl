@@ -1,0 +1,8 @@
+relationship 125634f5-0a1e-551c-8222-94cb2f57f8d0
+	fromColumn: Sales.'Commune code'
+	toColumn: Communes.'Commune code'
+
+relationship 031ecf29-9ff4-579f-a012-12dbc104c202
+	fromColumn: Sales.'Sale date'
+	toColumn: Calendar.Date
+

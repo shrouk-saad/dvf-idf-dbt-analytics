@@ -30,11 +30,14 @@ flowchart LR
     E --> H[mart_departement_yearly_kpis]
     F --> G & H
     H --> I[Static KPI dashboard<br/>GitHub Pages]
+    E & F --> P[Power BI report<br/>star schema + DAX]
+    H -.->|reconciled| P
 ```
 
 Stack: **dbt Core** on two warehouses with the same models: **DuckDB** (local and CI, free) and
 **Snowflake** (see [Same project on Snowflake](#same-project-on-snowflake)). Python for extraction,
-loading and the dashboard (Plotly), GitHub Actions for CI and publishing.
+loading and the dashboard (Plotly), **Power BI** (semantic model in TMDL, DAX measures, report in
+PBIR) on top of the marts, GitHub Actions for CI and publishing.
 
 | Layer | Model | Grain | Materialisation |
 |---|---|---|---|
@@ -136,6 +139,28 @@ two engines.
 CI keeps running on DuckDB, so the project stays free to run for anyone; the Snowflake target is
 run on demand.
 
+## Power BI report
+
+`powerbi/` holds a Power BI project saved in the source-control format (PBIP): the semantic model
+as TMDL files and the report as PBIR JSON files, so every measure and visual is reviewable in a diff.
+Open `powerbi/DVF Ile-de-France.pbip` in Power BI Desktop and click **Refresh**: the data is read
+from the Parquet files in `powerbi/data/` on GitHub, so nothing needs to be configured
+(regenerate them with `make powerbi` after a `dbt build`).
+
+| Market overview | Communes | Reconciliation with dbt |
+|---|---|---|
+| ![Market overview](powerbi/screenshots/1-market-overview.png) | ![Communes](powerbi/screenshots/2-communes.png) | ![Reconciliation with dbt](powerbi/screenshots/3-reconciliation-with-dbt.png) |
+
+- **Star schema:** `Sales` (660,561 rows from `fct_residential_sales`) related to `Communes`
+  (`dim_communes`) and a `Calendar` table generated in Power Query.
+- **Measures computed from sale-level rows**, not from pre-aggregated marts, so a median stays exact
+  for any combination of filters (a median of medians would be wrong): sales count, median price per
+  m², median price, median surface, year-over-year change. Same business rule as dbt: price outliers
+  excluded.
+- **Reconciled with dbt:** the `mart_departement_yearly_kpis` mart is loaded as is, and DAX
+  recomputes each of its 80 rows (department x year x property type). All 80 match exactly on sales
+  count, median price per m² and median price.
+
 ## Modelling decisions
 
 - **Grain first.** Each model documents its grain; the price is only ever read once per transaction.
@@ -156,7 +181,8 @@ to GitHub Pages from `main`.
 
 - Data: "Demandes de valeurs foncières géolocalisées", Etalab / DGFiP, published on
   [data.gouv.fr](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres-geolocalisees/)
-  under the Licence Ouverte / Open Licence 2.0. Data is downloaded at run time and not stored in this repository.
+  under the Licence Ouverte / Open Licence 2.0. Raw data is downloaded at run time and not stored in this
+  repository; only the Parquet exports read by the Power BI report are (`powerbi/data/`, 8 MB).
 - Code: MIT licence.
 
 ## Author
