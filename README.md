@@ -71,10 +71,17 @@ Then `python dashboard/build_dashboard.py` writes the dashboard to `site/index.h
 | Rows in the commune × quarter mart | 32,204 |
 | dbt models / seeds | 6 models, 1 seed |
 | dbt data tests | **37** (all passing), plus a source freshness check |
+| dbt unit tests | **3** (all passing), on hand-written rows |
 | Full `dbt build` from scratch | **32 s** on a laptop (38 s wall clock) |
 
 ### Tests and what they protect
 
+- **Unit tests** ([`models/_unit_tests.yml`](models/_unit_tests.yml)): the business rules are
+  checked on a few hand-written rows before any real data is touched. The price of a transaction
+  is taken once, not summed over its lines; only simple single-dwelling sales reach the fact table
+  (multi-dwelling, off-plan, mixed-use, zero-price and multi-commune transactions are excluded);
+  an implausible price per m² is flagged, not deleted. Removing one of these filters from the model
+  makes a unit test fail. They run first in `dbt build` (47 nodes, all passing on 22 December 2026).
 - **Generic tests:** `unique` and `not_null` on every key, `relationships` (sale → commune →
   departement seed, sale → transaction), `accepted_values` on transaction nature, premises type and
   property type, plus a custom `unique_combination` test on the grain of each mart.
@@ -173,8 +180,9 @@ from the Parquet files in `powerbi/data/` on GitHub, so nothing needs to be conf
 
 ## CI/CD
 
-`.github/workflows/ci.yml` runs on every push, pull request and every Monday: download (cached),
-source freshness, `dbt build`, then `dbt docs generate` and the dashboard, which are published
+`.github/workflows/ci.yml` runs on every push, pull request and every Monday: lint and formatting
+of the Python scripts (ruff), download (cached), source freshness, `dbt build` (unit tests, models
+and data tests), then `dbt docs generate` and the dashboard, which are published
 to GitHub Pages from `main`.
 
 ## Data source and licence

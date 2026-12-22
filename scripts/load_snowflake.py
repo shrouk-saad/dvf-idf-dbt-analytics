@@ -8,6 +8,7 @@ script never duplicates rows. Typing and cleaning stay in dbt (staging).
 Connection settings come from the same environment variables as the dbt
 `snowflake` target (see profiles.yml); authentication is key-pair only.
 """
+
 from __future__ import annotations
 
 import csv
@@ -68,7 +69,9 @@ def main() -> int:
             "compression = gzip, empty_field_as_null = true, encoding = 'UTF8')"
         )
         for path in files:
-            cur.execute(f"put 'file://{path.as_posix()}' @{STAGE} auto_compress = false overwrite = true")
+            cur.execute(
+                f"put 'file://{path.as_posix()}' @{STAGE} auto_compress = false overwrite = true"
+            )
         log.info("uploaded %s files to @%s", len(files), STAGE)
 
         cur.execute(
@@ -79,7 +82,9 @@ def main() -> int:
         cur.execute(f"select count(*) from {TABLE}")
         (in_table,) = cur.fetchone()
 
-    log.info("loaded %s rows (%s in table) in %.1f s", loaded, in_table, time.perf_counter() - started)
+    log.info(
+        "loaded %s rows (%s in table) in %.1f s", loaded, in_table, time.perf_counter() - started
+    )
     return 0 if loaded == in_table else 1
 
 

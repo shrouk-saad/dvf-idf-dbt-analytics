@@ -1,8 +1,8 @@
-.PHONY: setup data build docs dashboard all clean snowflake powerbi
+.PHONY: setup data build docs dashboard all clean snowflake powerbi lint
 export DBT_PROFILES_DIR := .
 
 setup:      ## install dependencies
-	pip install -r requirements.txt
+	pip install -r requirements.txt -r requirements-dev.txt
 data:       ## download the raw DVF files (idempotent)
 	python scripts/download_dvf.py
 build:      ## run every model and every test
@@ -20,3 +20,5 @@ powerbi:    ## export the Parquet files read by the Power BI report
 snowflake:  ## same models on Snowflake (needs the SNOWFLAKE_* variables, see README)
 	python scripts/load_snowflake.py
 	dbt build --target snowflake
+lint:   ## code style and common bug patterns (ruff)
+	ruff check . && ruff format --check .

@@ -7,6 +7,7 @@ Licence: Licence Ouverte / Open Licence 2.0
 One gzip CSV per (year, departement). Files already on disk are skipped,
 so the script is safe to re-run.
 """
+
 from __future__ import annotations
 
 import argparse

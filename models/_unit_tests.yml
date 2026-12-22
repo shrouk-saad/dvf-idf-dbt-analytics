@@ -1,0 +1,67 @@
+version: 2
+
+# dbt unit tests: the business rules of the two key models, checked on a few
+# hand-written rows instead of the 2.4 M real ones. They run with `dbt build`,
+# before the model they test, so a broken rule fails before any table is built.
+
+unit_tests:
+
+  - name: mutation_price_is_taken_once_not_summed
+    description: >
+      DVF repeats the transaction price on every line of a mutation. The
+      intermediate model must keep it once, count dwellings and outbuildings
+      separately, and add up only the dwelling surfaces.
+    model: int_dvf__mutations
+    given:
+      - input: ref('stg_dvf__mutation_lines')
+        rows:
+          - {id_mutation: "M1", mutation_date: "2024-03-10", nature_mutation: "Vente", property_value_eur: 300000, code_commune: "91477", parcel_id: "P1", local_type: "Appartement", built_surface_m2: 60, main_rooms: 3}
+          - {id_mutation: "M1", mutation_date: "2024-03-10", nature_mutation: "Vente", property_value_eur: 300000, code_commune: "91477", parcel_id: "P1", local_type: "Dépendance", built_surface_m2: null, main_rooms: null}
+          - {id_mutation: "M2", mutation_date: "2024-05-02", nature_mutation: "Vente", property_value_eur: 800000, code_commune: "91377", parcel_id: "P2", local_type: "Maison", built_surface_m2: 100, main_rooms: 5}
+          - {id_mutation: "M2", mutation_date: "2024-05-02", nature_mutation: "Vente", property_value_eur: 800000, code_commune: "91377", parcel_id: "P3", local_type: "Maison", built_surface_m2: 80, main_rooms: 4}
+    expect:
+      rows:
+        - {id_mutation: "M1", property_value_eur: 300000, line_count: 2, apartment_lines: 1, house_lines: 0, outbuilding_lines: 1, dwelling_surface_m2: 60, parcel_count: 1, commune_count: 1}
+        - {id_mutation: "M2", property_value_eur: 800000, line_count: 2, apartment_lines: 0, house_lines: 2, outbuilding_lines: 0, dwelling_surface_m2: 180, parcel_count: 2, commune_count: 1}
+
+  - name: only_simple_residential_sales_are_kept
+    description: >
+      The fact table keeps a mutation only if it is a sale ('Vente') of exactly
+      one dwelling, in one commune, with no commercial premises, a positive
+      price and a positive surface. Every other case is excluded.
+    model: fct_residential_sales
+    given:
+      - input: ref('int_dvf__mutations')
+        rows:
+          # kept: one apartment with a parking space
+          - {id_mutation: "OK", mutation_date: "2024-03-10", nature_mutation: "Vente", property_value_eur: 300000, code_commune: "91477", commune_count: 1, apartment_lines: 1, house_lines: 0, outbuilding_lines: 1, commercial_lines: 0, dwelling_surface_m2: 60, main_rooms: 3, dwelling_type: "Appartement"}
+          # excluded: two houses sold for one global price
+          - {id_mutation: "MULTI", mutation_date: "2024-03-10", nature_mutation: "Vente", property_value_eur: 800000, code_commune: "91377", commune_count: 1, apartment_lines: 0, house_lines: 2, outbuilding_lines: 0, commercial_lines: 0, dwelling_surface_m2: 180, main_rooms: 5, dwelling_type: "Maison"}
+          # excluded: not a standard sale
+          - {id_mutation: "VEFA", mutation_date: "2024-03-10", nature_mutation: "Vente en l'état futur d'achèvement", property_value_eur: 250000, code_commune: "91477", commune_count: 1, apartment_lines: 1, house_lines: 0, outbuilding_lines: 0, commercial_lines: 0, dwelling_surface_m2: 50, main_rooms: 2, dwelling_type: "Appartement"}
+          # excluded: dwelling sold together with commercial premises
+          - {id_mutation: "SHOP", mutation_date: "2024-03-10", nature_mutation: "Vente", property_value_eur: 500000, code_commune: "91477", commune_count: 1, apartment_lines: 1, house_lines: 0, outbuilding_lines: 0, commercial_lines: 1, dwelling_surface_m2: 70, main_rooms: 3, dwelling_type: "Appartement"}
+          # excluded: zero price
+          - {id_mutation: "FREE", mutation_date: "2024-03-10", nature_mutation: "Vente", property_value_eur: 0, code_commune: "91477", commune_count: 1, apartment_lines: 1, house_lines: 0, outbuilding_lines: 0, commercial_lines: 0, dwelling_surface_m2: 40, main_rooms: 2, dwelling_type: "Appartement"}
+          # excluded: spread over two communes
+          - {id_mutation: "TWO", mutation_date: "2024-03-10", nature_mutation: "Vente", property_value_eur: 400000, code_commune: "91477", commune_count: 2, apartment_lines: 0, house_lines: 1, outbuilding_lines: 0, commercial_lines: 0, dwelling_surface_m2: 90, main_rooms: 4, dwelling_type: "Maison"}
+    expect:
+      rows:
+        - {id_mutation: "OK", mutation_quarter: "2024-01-01", mutation_year: 2024, property_type: "Appartement", surface_m2: 60, price_eur: 300000, price_per_m2: 5000, has_outbuilding: true, is_price_outlier: false}
+
+  - name: implausible_price_per_m2_is_flagged_not_deleted
+    description: >
+      A price per square metre outside the plausibility bounds (vars
+      min_price_per_m2 and max_price_per_m2) is flagged, and the sale is kept.
+    model: fct_residential_sales
+    given:
+      - input: ref('int_dvf__mutations')
+        rows:
+          - {id_mutation: "LOW", mutation_date: "2023-11-20", nature_mutation: "Vente", property_value_eur: 1000, code_commune: "91477", commune_count: 1, apartment_lines: 1, house_lines: 0, outbuilding_lines: 0, commercial_lines: 0, dwelling_surface_m2: 50, main_rooms: 2, dwelling_type: "Appartement"}
+          - {id_mutation: "HIGH", mutation_date: "2023-11-20", nature_mutation: "Vente", property_value_eur: 2000000, code_commune: "91477", commune_count: 1, apartment_lines: 1, house_lines: 0, outbuilding_lines: 0, commercial_lines: 0, dwelling_surface_m2: 40, main_rooms: 2, dwelling_type: "Appartement"}
+          - {id_mutation: "NORMAL", mutation_date: "2023-11-20", nature_mutation: "Vente", property_value_eur: 200000, code_commune: "91477", commune_count: 1, apartment_lines: 1, house_lines: 0, outbuilding_lines: 0, commercial_lines: 0, dwelling_surface_m2: 40, main_rooms: 2, dwelling_type: "Appartement"}
+    expect:
+      rows:
+        - {id_mutation: "LOW", price_per_m2: 20, is_price_outlier: true}
+        - {id_mutation: "HIGH", price_per_m2: 50000, is_price_outlier: true}
+        - {id_mutation: "NORMAL", price_per_m2: 5000, is_price_outlier: false}

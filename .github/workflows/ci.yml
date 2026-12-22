@@ -14,7 +14,21 @@ permissions:
   id-token: write
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check .
+      - name: Formatting (ruff format)
+        run: ruff format --check .
+
   build:
+    needs: lint
     runs-on: ubuntu-latest
     env:
       DBT_PROFILES_DIR: .
@@ -39,7 +53,7 @@ jobs:
         run: dbt source freshness
         continue-on-error: true   # DVF is published twice a year: visible, not blocking
 
-      - name: dbt build (models + tests)
+      - name: dbt build (models, unit tests and data tests)
         run: dbt build
 
       - name: Docs and dashboard

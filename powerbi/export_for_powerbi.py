@@ -4,6 +4,7 @@ Run after `dbt build`. The report loads the sale-level fact table (not the
 pre-aggregated marts) so that DAX can compute exact medians for any filter:
 a median of medians would be wrong.
 """
+
 from __future__ import annotations
 
 from pathlib import Path

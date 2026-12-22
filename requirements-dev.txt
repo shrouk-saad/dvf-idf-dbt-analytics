@@ -1,0 +1,2 @@
+# Development tools: Python lint and formatting (CI installs them too)
+ruff==0.17.8

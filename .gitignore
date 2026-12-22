@@ -13,3 +13,4 @@ site/
 **/.pbi/localSettings.json
 **/.pbi/cache.abf
 **/.pbi/editorSettings.json
+.coverage

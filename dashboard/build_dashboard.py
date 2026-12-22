@@ -3,6 +3,7 @@
 Run after `dbt build`:  python dashboard/build_dashboard.py
 Output: site/index.html (published with GitHub Pages by the CI workflow).
 """
+
 from __future__ import annotations
 
 import html
@@ -32,14 +33,33 @@ def style(fig: go.Figure, height: int, y_title: str = "", x_title: str = "") -> 
         margin=dict(l=10, r=20, t=10, b=10),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        hoverlabel=dict(bgcolor="#ffffff", bordercolor=AXIS, font=dict(family=FONT, color=INK, size=12)),
-        legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom", font=dict(color=MUTED, size=12),
-                    itemclick="toggle", itemdoubleclick="toggleothers"),
+        hoverlabel=dict(
+            bgcolor="#ffffff", bordercolor=AXIS, font=dict(family=FONT, color=INK, size=12)
+        ),
+        legend=dict(
+            orientation="h",
+            x=0,
+            y=1.02,
+            yanchor="bottom",
+            font=dict(color=MUTED, size=12),
+            itemclick="toggle",
+            itemdoubleclick="toggleothers",
+        ),
     )
-    fig.update_yaxes(title=dict(text=y_title, font=dict(color=MUTED, size=12)), gridcolor=GRID,
-                     zeroline=False, tickfont=dict(color=MUTED), automargin=True)
-    fig.update_xaxes(title=dict(text=x_title, font=dict(color=MUTED, size=12)), showgrid=False,
-                     linecolor=AXIS, tickfont=dict(color=MUTED), automargin=True)
+    fig.update_yaxes(
+        title=dict(text=y_title, font=dict(color=MUTED, size=12)),
+        gridcolor=GRID,
+        zeroline=False,
+        tickfont=dict(color=MUTED),
+        automargin=True,
+    )
+    fig.update_xaxes(
+        title=dict(text=x_title, font=dict(color=MUTED, size=12)),
+        showgrid=False,
+        linecolor=AXIS,
+        tickfont=dict(color=MUTED),
+        automargin=True,
+    )
     return fig
 
 
@@ -62,7 +82,9 @@ def main() -> None:
             (select max(mutation_date) from fct_residential_sales)
     """).fetchone()
     last_year = last_date.year
-    first_year = con.execute("select min(mutation_year) from mart_departement_yearly_kpis").fetchone()[0]
+    first_year = con.execute(
+        "select min(mutation_year) from mart_departement_yearly_kpis"
+    ).fetchone()[0]
 
     paris = con.execute(f"""
         select median_price_per_m2, price_per_m2_yoy_pct, sales_count, sales_count_yoy_pct
@@ -94,7 +116,9 @@ def main() -> None:
     """).df()
 
     # Headline: Ile-de-France apartment sales, latest year vs first year
-    apt = volumes[volumes.property_type == "Appartement"].set_index("mutation_year").sales.astype(int)
+    apt = (
+        volumes[volumes.property_type == "Appartement"].set_index("mutation_year").sales.astype(int)
+    )
     idf_change = (apt[last_year] / apt[first_year] - 1) * 100
 
     # 1. Dumbbell: first year vs latest year, apartments, sorted by latest price
@@ -103,26 +127,62 @@ def main() -> None:
     order = latest.median_price_per_m2.sort_values().index
     names = [f"{latest.departement_name[c]} ({c})" for c in order]
     fig1 = go.Figure()
-    for c, n in zip(order, names):
-        fig1.add_trace(go.Scatter(
-            x=[first.median_price_per_m2[c], latest.median_price_per_m2[c]], y=[n, n], mode="lines",
-            line=dict(color=AXIS, width=3), hoverinfo="skip", showlegend=False))
-    fig1.add_trace(go.Scatter(
-        x=first.median_price_per_m2[order], y=names, mode="markers", name=str(first_year),
-        marker=dict(size=12, color=BLUE_LIGHT, line=dict(color="#ffffff", width=2)),
-        hovertemplate=f"%{{y}}<br>{first_year}: %{{x:,.0f}} €/m²<extra></extra>"))
+    for c, n in zip(order, names, strict=True):
+        fig1.add_trace(
+            go.Scatter(
+                x=[first.median_price_per_m2[c], latest.median_price_per_m2[c]],
+                y=[n, n],
+                mode="lines",
+                line=dict(color=AXIS, width=3),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+    fig1.add_trace(
+        go.Scatter(
+            x=first.median_price_per_m2[order],
+            y=names,
+            mode="markers",
+            name=str(first_year),
+            marker=dict(size=12, color=BLUE_LIGHT, line=dict(color="#ffffff", width=2)),
+            hovertemplate=f"%{{y}}<br>{first_year}: %{{x:,.0f}} €/m²<extra></extra>",
+        )
+    )
     changes = (latest.median_price_per_m2[order] / first.median_price_per_m2[order] - 1) * 100
     n_down = int((changes < 0).sum())
-    fig1.add_trace(go.Scatter(
-        x=latest.median_price_per_m2[order], y=names, mode="markers", name=str(last_year),
-        marker=dict(size=12, color=BLUE_DARK, line=dict(color="#ffffff", width=2)),
-        hovertemplate=f"%{{y}}<br>{last_year}: %{{x:,.0f}} €/m²<extra></extra>"))
+    fig1.add_trace(
+        go.Scatter(
+            x=latest.median_price_per_m2[order],
+            y=names,
+            mode="markers",
+            name=str(last_year),
+            marker=dict(size=12, color=BLUE_DARK, line=dict(color="#ffffff", width=2)),
+            hovertemplate=f"%{{y}}<br>{last_year}: %{{x:,.0f}} €/m²<extra></extra>",
+        )
+    )
     # Labels sit to the right of whichever dot is further right, so they never cross a mark.
-    label_x = [max(a, b) for a, b in zip(first.median_price_per_m2[order], latest.median_price_per_m2[order])]
-    fig1.add_trace(go.Scatter(
-        x=label_x, y=names, mode="text", showlegend=False, hoverinfo="skip", cliponaxis=False,
-        text=[f"   {v:,.0f} €  ({c:+.1f}%)" for v, c in zip(latest.median_price_per_m2[order], changes)],
-        textposition="middle right", textfont=dict(color=MUTED, size=11)))
+    label_x = [
+        max(a, b)
+        for a, b in zip(
+            first.median_price_per_m2[order], latest.median_price_per_m2[order], strict=True
+        )
+    ]
+    fig1.add_trace(
+        go.Scatter(
+            x=label_x,
+            y=names,
+            mode="text",
+            showlegend=False,
+            hoverinfo="skip",
+            cliponaxis=False,
+            text=[
+                f"   {v:,.0f} €  ({c:+.1f}%)"
+                for v, c in zip(latest.median_price_per_m2[order], changes, strict=True)
+            ],
+            textposition="middle right",
+            textfont=dict(color=MUTED, size=11),
+        )
+    )
     style(fig1, 400, x_title="Median price per m² of apartments (€)")
     fig1.update_layout(margin=dict(r=150), hovermode="closest")
     fig1.update_xaxes(showgrid=True, gridcolor=GRID, tickformat=",")
@@ -131,11 +191,17 @@ def main() -> None:
     # 2. Trend lines by departement
     fig2 = go.Figure()
     for i, (code, g) in enumerate(dept.groupby("code_departement", sort=True)):
-        fig2.add_trace(go.Scatter(
-            x=g.mutation_year, y=g.median_price_per_m2, name=f"{g.departement_name.iloc[0]} ({code})",
-            mode="lines+markers", line=dict(width=2, color=PALETTE[i], shape="spline", smoothing=0.6),
-            marker=dict(size=8, line=dict(color="#ffffff", width=2)),
-            hovertemplate="%{y:,.0f} €/m²"))
+        fig2.add_trace(
+            go.Scatter(
+                x=g.mutation_year,
+                y=g.median_price_per_m2,
+                name=f"{g.departement_name.iloc[0]} ({code})",
+                mode="lines+markers",
+                line=dict(width=2, color=PALETTE[i], shape="spline", smoothing=0.6),
+                marker=dict(size=8, line=dict(color="#ffffff", width=2)),
+                hovertemplate="%{y:,.0f} €/m²",
+            )
+        )
     style(fig2, 420, y_title="€ per m²")
     fig2.update_layout(hovermode="x unified", legend=dict(y=-0.12, yanchor="top"))
     fig2.update_xaxes(dtick=1)
@@ -145,9 +211,15 @@ def main() -> None:
     fig3 = go.Figure()
     for i, (ptype, label) in enumerate([("Appartement", "Apartments"), ("Maison", "Houses")]):
         g = volumes[volumes.property_type == ptype]
-        fig3.add_trace(go.Bar(
-            x=g.mutation_year, y=g.sales, name=label, marker=dict(color=PALETTE[i], cornerradius=4),
-            hovertemplate=f"{label}: %{{y:,}} sales<extra></extra>"))
+        fig3.add_trace(
+            go.Bar(
+                x=g.mutation_year,
+                y=g.sales,
+                name=label,
+                marker=dict(color=PALETTE[i], cornerradius=4),
+                hovertemplate=f"{label}: %{{y:,}} sales<extra></extra>",
+            )
+        )
     style(fig3, 380, y_title="Sales")
     fig3.update_layout(barmode="group", bargap=0.35, bargroupgap=0.08, hovermode="x")
     fig3.update_xaxes(dtick=1)
@@ -156,30 +228,60 @@ def main() -> None:
     # 4. Most expensive communes
     t = top.iloc[::-1].copy()
     t["commune_name"] = t.commune_name.str.replace(" Arrondissement", "", regex=False)
-    fig4 = go.Figure(go.Bar(
-        x=t.price, y=t.commune_name, orientation="h", marker=dict(color=BLUE, cornerradius=4),
-        text=[f"{v:,.0f} €" for v in t.price], textposition="outside", cliponaxis=False,
-        textfont=dict(color=MUTED, size=11), customdata=t.sales,
-        hovertemplate="%{y}<br>%{x:,.0f} €/m² · %{customdata:,} sales<extra></extra>"))
+    fig4 = go.Figure(
+        go.Bar(
+            x=t.price,
+            y=t.commune_name,
+            orientation="h",
+            marker=dict(color=BLUE, cornerradius=4),
+            text=[f"{v:,.0f} €" for v in t.price],
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(color=MUTED, size=11),
+            customdata=t.sales,
+            hovertemplate="%{y}<br>%{x:,.0f} €/m² · %{customdata:,} sales<extra></extra>",
+        )
+    )
     style(fig4, 380, x_title="€ per m²")
     fig4.update_layout(margin=dict(r=70), hovermode="closest", bargap=0.3)
     fig4.update_xaxes(showgrid=True, gridcolor=GRID, tickformat=",")
 
     def chart(fig: go.Figure, first_chart: bool = False) -> str:
-        return fig.to_html(full_html=False, include_plotlyjs=("cdn" if first_chart else False), config=PLOT_CONFIG)
+        return fig.to_html(
+            full_html=False, include_plotlyjs=("cdn" if first_chart else False), config=PLOT_CONFIG
+        )
 
     def kpi(label: str, value: str, delta: str = "", note: str = "") -> str:
         d = f'<span class="delta">{html.escape(delta)}</span>' if delta else ""
-        return (f'<div class="kpi"><div class="kpi-label">{html.escape(label)}</div>'
-                f'<div class="kpi-value">{html.escape(value)}</div>'
-                f'<div class="kpi-note">{d}{html.escape(note)}</div></div>')
+        return (
+            f'<div class="kpi"><div class="kpi-label">{html.escape(label)}</div>'
+            f'<div class="kpi-value">{html.escape(value)}</div>'
+            f'<div class="kpi-note">{d}{html.escape(note)}</div></div>'
+        )
 
-    kpis = "".join([
-        kpi(f"Paris apartments · median price {last_year}", f"{paris[0]:,.0f} €/m²", pct(paris[1]), f" vs {last_year - 1}"),
-        kpi(f"Paris apartment sales {last_year}", f"{paris[2]:,}", pct(paris[3]), f" vs {last_year - 1}"),
-        kpi(f"Île-de-France apartment sales {last_year}", f"{apt[last_year]:,}", pct(idf_change), f" vs {first_year}"),
-        kpi("Communes covered", f"{communes:,}", "", "8 departements"),
-    ])
+    kpis = "".join(
+        [
+            kpi(
+                f"Paris apartments · median price {last_year}",
+                f"{paris[0]:,.0f} €/m²",
+                pct(paris[1]),
+                f" vs {last_year - 1}",
+            ),
+            kpi(
+                f"Paris apartment sales {last_year}",
+                f"{paris[2]:,}",
+                pct(paris[3]),
+                f" vs {last_year - 1}",
+            ),
+            kpi(
+                f"Île-de-France apartment sales {last_year}",
+                f"{apt[last_year]:,}",
+                pct(idf_change),
+                f" vs {first_year}",
+            ),
+            kpi("Communes covered", f"{communes:,}", "", "8 departements"),
+        ]
+    )
 
     table_rows = "".join(
         f"<tr><td>{html.escape(r.departement_name)}</td><td>{r.mutation_year}</td>"
